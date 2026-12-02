@@ -1,0 +1,30 @@
+{
+  "name": "adventofcode-2026",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Advent of Code 2026 solutions in TypeScript",
+  "license": "MIT",
+  "author": "Ross Allen <rossgit@gmail.com>",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "day": "sh -c 'cd \"day$0\" && node \"day$0.ts\"'",
+    "day:watch": "sh -c 'cd \"day$0\" && node --watch \"day$0.ts\"'",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}
