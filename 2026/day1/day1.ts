@@ -28,12 +28,12 @@ counts.forEach((value, key) => {
   } else {
     for (let i = 0; i < topIds.length; i++) {
       const currTopId = topIds[i];
-      if (value > currTopId[1]) {
+      if (value < currTopId[1]) {
         topIds[i] = [key, value];
         break;
       }
     }
-    topIds.sort((a, b) => a[1] - b[1]);
+    topIds.sort((a, b) => b[1] - a[1]);
   }
 });
 
