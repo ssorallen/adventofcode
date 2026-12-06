@@ -11,6 +11,8 @@ const file = readline.createInterface({
 
 interface Button {
   press: (input: number) => number;
+  toString: () => string;
+  willWork: (maxValue: number, value: number) => boolean;
 }
 
 class AppendButton implements Button {
@@ -31,6 +33,10 @@ class AppendButton implements Button {
   toString() {
     return `[${this.value}]`;
   }
+
+  willWork(maxValue: number, value: number) {
+    return value.toString().length < maxValue.toString().length;
+  }
 }
 
 class BkspButton implements Button {
@@ -44,6 +50,10 @@ class BkspButton implements Button {
 
   toString() {
     return "[bksp]";
+  }
+
+  willWork(_maxValue: number, value: number) {
+    return value > 0;
   }
 }
 
@@ -65,6 +75,10 @@ class DivideButton implements Button {
   toString() {
     return `[/${this.denominator}]`;
   }
+
+  willWork(_maxValue: number, value: number) {
+    return value > 0 && this.press(value) > 0;
+  }
 }
 
 class MultiplyButton implements Button {
@@ -85,6 +99,10 @@ class MultiplyButton implements Button {
   toString() {
     return `[*${this.multiplier}]`;
   }
+
+  willWork(maxValue: number, value: number) {
+    return value > 0 && this.press(value) <= maxValue;
+  }
 }
 
 class OctButton implements Button {
@@ -99,6 +117,11 @@ class OctButton implements Button {
 
   toString() {
     return "[oct]";
+  }
+
+  willWork(maxValue: number, value: number) {
+    const output = this.press(value);
+    return output <= maxValue && output !== value;
   }
 }
 
@@ -124,6 +147,10 @@ class ReplaceButton implements Button {
   toString() {
     return `[${this.original}->${this.replacement}]`;
   }
+
+  willWork(_maxValue: number, value: number) {
+    return this.press(value).toString() !== value.toString();
+  }
 }
 
 const BUTTON_PATTERNS = [
@@ -136,6 +163,8 @@ const BUTTON_PATTERNS = [
 ];
 
 class Microwave {
+  static MAX_VALUE = 9999;
+
   buttons: Array<Button>;
   value: number;
 
@@ -148,8 +177,15 @@ class Microwave {
     this.buttons.push(button);
   }
 
+  *possibleButtonIndices(value: number) {
+    for (let i = 0; i < this.buttons.length; i++) {
+      if (this.buttons[i].willWork(Microwave.MAX_VALUE, value)) yield i;
+    }
+  }
+
   pressButton(index: number) {
-    this.value = this.buttons[index].press(this.value);
+    const nextValue = this.buttons[index].press(this.value);
+    if (nextValue <= Microwave.MAX_VALUE) this.value = nextValue;
   }
 
   pressButtonSequence(buttonSequence: string) {
@@ -159,11 +195,14 @@ class Microwave {
       buttonStrs.push(this.buttons[buttonIdx].toString());
       this.pressButton(buttonIdx);
     }
-    console.log(`${buttonStrs.join("")} -> ${this.value}`);
   }
 
   reset() {
     this.value = 0;
+  }
+
+  setValue(value: number) {
+    this.value = value;
   }
 }
 
@@ -179,17 +218,35 @@ file.on("line", (line) => {
 });
 
 await events.once(file, "close");
+const values = new Set<number>();
 
-const MAX_BUTTON_PRESSES = 3;
-const sums = new Set<number>();
-for (let presses = 1; presses <= MAX_BUTTON_PRESSES; presses++) {
-  for (let i = 0; i < Math.pow(micro.buttons.length, presses); i++) {
-    const buttonSequence = i.toString(micro.buttons.length).padStart(presses, "0");
-    micro.pressButtonSequence(buttonSequence);
-    sums.add(micro.value);
-    micro.reset();
+function visitValue(value: number) {
+  if (values.has(value)) return;
+  values.add(value);
+
+  const btnStrs = [];
+  for (const idx of micro.possibleButtonIndices(value)) {
+    btnStrs.push(micro.buttons[idx].toString());
+    micro.setValue(value);
+    micro.pressButton(idx);
+    visitValue(micro.value);
   }
+
+  console.log(value, btnStrs.join());
 }
 
-const totalSum = Array.from(sums).reduce((a, b) => a + b);
+visitValue(0);
+
+const totalSum = Array.from(values).reduce((a, b) => a + b, 0);
 console.log("TOTAL SUM:", totalSum);
+
+// PART 1
+// const MAX_BUTTON_PRESSES = 8;
+// for (let presses = 1; presses <= MAX_BUTTON_PRESSES; presses++) {
+//   for (let i = 0; i < Math.pow(micro.buttons.length, presses); i++) {
+//     const buttonSequence = i.toString(micro.buttons.length).padStart(presses, "0");
+//     micro.pressButtonSequence(buttonSequence);
+//     sums.add(micro.value);
+//     micro.reset();
+//   }
+// }
