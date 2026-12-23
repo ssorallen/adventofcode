@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Day 5 Microwave</title>
+    <style>
+      :root {
+        --wall: #a9b8ae;
+        --wall-line: #9dada2;
+        --shell: #dfddd3;
+        --shell-low: #bcb9ac;
+        --ink: #23282a;
+        --cavity: #14181a;
+        --panel: #2b3134;
+        --cap: #e9e7de;
+        --vfd: #7ff0dc;
+        --vfd-dim: #6fb3a7;
+        --go: #e8663c;
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 24px 16px;
+        color: var(--ink);
+        font:
+          15px/1.45 "Avenir Next",
+          "Segoe UI",
+          system-ui,
+          sans-serif;
+        background: var(--wall);
+        background-image:
+          linear-gradient(var(--wall-line) 2px, transparent 2px),
+          linear-gradient(90deg, var(--wall-line) 2px, transparent 2px);
+        background-size: 96px 96px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 28px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--go);
+        outline-offset: 2px;
+      }
+      .oven {
+        width: min(1180px, 100%);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 14px;
+        padding: 14px;
+        background: var(--shell);
+        border-radius: 14px;
+        border-bottom: 8px solid var(--shell-low);
+        position: relative;
+      }
+      .oven::before,
+      .oven::after {
+        content: "";
+        position: absolute;
+        bottom: -18px;
+        width: 52px;
+        height: 10px;
+        background: #353b3d;
+        border-radius: 0 0 5px 5px;
+      }
+      .oven::before {
+        left: 60px;
+      }
+      .oven::after {
+        right: 60px;
+      }
+      .door {
+        position: relative;
+        height: 100%;
+        min-height: 640px;
+        background: var(--cavity);
+        border-radius: 8px;
+        overflow: hidden;
+        transition: background 0.5s;
+      }
+      .door.lit {
+        background: #3a3222;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .caption,
+      .zoom {
+        position: absolute;
+        color: #c8d0cc;
+        font-size: 13px;
+      }
+      .caption {
+        left: 16px;
+        top: 13px;
+        right: 130px;
+        pointer-events: none;
+      }
+      .caption b {
+        color: #fff;
+        font-size: 17px;
+      }
+      .zoom {
+        right: 12px;
+        top: 12px;
+        display: flex;
+        gap: 4px;
+      }
+      .zoom button {
+        min-width: 32px;
+        height: 32px;
+        background: #2b3134;
+        color: #e9e7de;
+        border: 0;
+        border-radius: 4px;
+      }
+      .panel {
+        background: var(--panel);
+        color: #e6e8e4;
+        border-radius: 8px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+      }
+      h1 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0;
+      }
+      .brand {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .vfd {
+        background: #081211;
+        border-radius: 6px;
+        padding: 12px 14px;
+        color: var(--vfd);
+      }
+      .vfd.bad {
+        animation: buzz 0.22s;
+      }
+      @keyframes buzz {
+        25% {
+          transform: translateX(-5px);
+        }
+        75% {
+          transform: translateX(5px);
+        }
+      }
+      .vfd-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #digits {
+        display: block;
+        width: 100%;
+        height: 82px;
+        margin: 10px 0;
+      }
+      #digits path {
+        fill: #10231f;
+      }
+      #digits path.on {
+        fill: var(--vfd);
+      }
+      #say {
+        min-height: 40px;
+        font-size: 13.5px;
+        line-height: 20px;
+        color: var(--vfd);
+      }
+      .keys {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .key {
+        background: var(--cap);
+        color: var(--ink);
+        border: 0;
+        border-bottom: 5px solid var(--c);
+        border-radius: 6px;
+        height: 56px;
+        font-weight: 600;
+        font-size: 17px;
+        position: relative;
+      }
+      .key small {
+        position: absolute;
+        left: 6px;
+        top: 3px;
+        font-size: 11px;
+        font-weight: 400;
+        color: #62696a;
+      }
+      .key:active {
+        transform: translateY(2px);
+      }
+      .key.dead {
+        background: #8e9491;
+      }
+      .key.hint {
+        background: #ffd9a8;
+        box-shadow: 0 0 0 3px var(--go);
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .row > * {
+        flex: 1;
+        min-width: 0;
+      }
+      .plain {
+        background: #434b4f;
+        color: #f1f2ee;
+        border: 0;
+        border-radius: 6px;
+        padding: 8px 6px;
+      }
+      .plain:hover {
+        background: #525c60;
+      }
+      .plain:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .go {
+        background: var(--go);
+        color: #1d0d06;
+        font-weight: 600;
+      }
+      .go:hover {
+        background: #f37a52;
+      }
+      .group {
+        display: grid;
+        gap: 6px;
+      }
+      .group > span,
+      label {
+        font-size: 13px;
+        color: #b9c1bd;
+      }
+      .small {
+        flex: none;
+        padding: 4px 10px;
+        font-size: 13px;
+      }
+      input {
+        background: #1c2123;
+        color: #fff;
+        border: 1px solid #5b6569;
+        border-radius: 6px;
+        padding: 8px 10px;
+        width: 100%;
+      }
+      #route {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        max-height: 110px;
+        overflow: auto;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      #route b {
+        color: var(--c);
+        font-weight: 600;
+      }
+      .shelf {
+        width: min(1180px, 100%);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px 32px;
+        align-items: start;
+        background: #eceee8;
+        border-radius: 8px;
+        padding: 16px 18px;
+      }
+      .shelf p {
+        margin: 0;
+        max-width: 62ch;
+      }
+      .shelf label {
+        color: #4b5456;
+      }
+      .shelf input,
+      .shelf select {
+        background: #fff;
+        color: var(--ink);
+        border: 1px solid #899490;
+        border-radius: 6px;
+        padding: 8px 10px;
+        width: 100%;
+      }
+      .shelf form {
+        display: grid;
+        gap: 8px;
+      }
+      #error {
+        color: #9b2c0c;
+      }
+      @media (max-width: 860px) {
+        body {
+          padding: 10px;
+        }
+        .oven,
+        .shelf {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .door {
+          height: 94vw;
+          min-height: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="oven">
+      <div class="door" id="door">
+        <canvas
+          id="plate"
+          role="img"
+          aria-label="Map of every number the microwave can show, in rings by fewest presses from zero"
+        ></canvas>
+        <div class="caption" id="caption"></div>
+        <div class="zoom">
+          <button id="out" aria-label="Zoom out">−</button
+          ><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button>
+        </div>
+      </div>
+      <section class="panel" aria-label="Controls">
+        <div class="brand">
+          <h1>Day 5 Microwave</h1>
+          <button class="plain small" id="sound" aria-pressed="true">Beep: on</button>
+        </div>
+        <div class="vfd" id="vfd">
+          <div class="vfd-row"><span id="make"></span><span id="count"></span></div>
+          <svg id="digits" viewBox="0 0 232 82" role="img"></svg>
+          <div id="say" role="status"></div>
+        </div>
+        <div class="keys" id="keys"></div>
+        <div class="row">
+          <button class="plain" id="undo">Undo</button
+          ><button class="plain" id="clear">Clear</button
+          ><button class="plain" id="hint">Hint</button>
+        </div>
+        <div class="group">
+          <span>Cook something new</span>
+          <div class="row">
+            <button class="plain go" data-heat="4">Warm</button
+            ><button class="plain go" data-heat="7">Hot</button
+            ><button class="plain go" data-heat="11">Scorching</button>
+          </div>
+        </div>
+        <form class="group" id="lookup">
+          <label for="want">Can it make this number?</label>
+          <div class="row">
+            <input id="want" inputmode="numeric" maxlength="4" placeholder="0 to 9999" /><button
+              class="plain small"
+            >
+              Check
+            </button>
+          </div>
+        </form>
+        <div class="group">
+          <button class="plain" id="show">Show the shortest route</button>
+          <ol id="route"></ol>
+        </div>
+      </section>
+    </main>
+    <section class="shelf">
+      <div>
+        <p id="facts"></p>
+        <p style="margin-top: 8px">
+          Each dot is a number, coloured by the button that first makes it. Each ring out is one
+          more press. Click a dot to cook it. Scroll to zoom, drag to move.
+        </p>
+      </div>
+      <form id="padform">
+        <label for="preset">Keypad</label
+        ><select id="preset"></select>
+        <div class="row">
+          <input id="padtext" aria-label="Keypad buttons" spellcheck="false" /><button
+            class="plain small"
+          >
+            Use it
+          </button>
+        </div>
+        <div id="error" role="alert"></div>
+      </form>
+    </section>
+
+    <script id="engine">
+      // Same rules as day5.ts: a press that would pass 9999 is ignored.
+      const MAX = 9999;
+      const RULES = [
+        [/^\[(\d+)\]$/, (m) => (v) => Number(`${v}${m[1]}`)],
+        [/^\[bksp\]$/, () => (v) => Math.floor(v / 10)],
+        [/^\[\/([1-9]\d*)\]$/, (m) => (v) => Math.floor(v / m[1])],
+        [/^\[\*(\d+)\]$/, (m) => (v) => v * m[1]],
+        [/^\[oct\]$/, () => (v) => Number(v.toString(8))],
+        [/^\[(\d+)->(\d+)\]$/, (m) => (v) => Number(String(v).replaceAll(m[1], m[2]))],
+      ];
+      function parsePad(text) {
+        const names = text.trim().split(/\s+/).filter(Boolean);
+        if (!names.length || names.length > 9)
+          throw new Error("A keypad needs between 1 and 9 buttons.");
+        return names.map((name) => {
+          for (const [pattern, build] of RULES) {
+            const m = name.match(pattern);
+            if (m) return { name, press: build(m) };
+          }
+          throw new Error(
+            `I don't know the button ${name}. Try [3], [*5], [/2], [0->9], [oct] or [bksp].`,
+          );
+        });
+      }
+      function press(button, v) {
+        const next = button.press(v);
+        return next > MAX ? v : next;
+      }
+      // Breadth-first search, so depth is the fewest presses from `start`.
+      function explore(pad, start) {
+        const depth = new Int16Array(MAX + 1).fill(-1),
+          parent = new Int16Array(MAX + 1).fill(-1),
+          via = new Int8Array(MAX + 1).fill(-1);
+        const order = [start];
+        depth[start] = 0;
+        for (const v of order)
+          pad.forEach((b, i) => {
+            const n = press(b, v);
+            if (depth[n] >= 0) return;
+            depth[n] = depth[v] + 1;
+            parent[n] = v;
+            via[n] = i;
+            order.push(n);
+          });
+        return { start, depth, parent, via, order, deepest: depth[order.at(-1)] };
+      }
+      function routeTo(world, target) {
+        if (world.depth[target] < 0) return null;
+        const steps = [];
+        for (let v = target; v !== world.start; v = world.parent[v])
+          steps.unshift({ button: world.via[v], value: v });
+        return steps;
+      }
+      // Each number gets a slice of the circle in proportion to the leaves beyond it.
+      function layout(world) {
+        const leaves = new Float64Array(MAX + 1),
+          next = new Float64Array(MAX + 1),
+          angle = new Float64Array(MAX + 1);
+        for (let i = world.order.length - 1; i >= 0; i--) {
+          const v = world.order[i];
+          leaves[v] ||= 1;
+          if (i) leaves[world.parent[v]] += leaves[v];
+        }
+        const total = leaves[world.start];
+        for (const v of world.order) {
+          let from = 0;
+          if (v !== world.start) {
+            const p = world.parent[v];
+            from = next[p];
+            next[p] += leaves[v];
+          }
+          next[v] = from;
+          angle[v] = ((from + leaves[v] / 2) / total) * Math.PI * 2;
+        }
+        return angle;
+      }
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const COLORS = [
+        "#f2b33d",
+        "#9aa7ad",
+        "#e8663c",
+        "#4fb9cf",
+        "#e08fc8",
+        "#93c95c",
+        "#6f97f0",
+        "#eee3c4",
+        "#b08aeb",
+      ];
+      const PRESETS = [
+        ["Ross's Day 5 input", "[0->9] [bksp] [1->9] [/2] [oct] [3] [2] [*9] [*5]"],
+        ["Three buttons, 63 rings", "[1] [*2] [bksp]"],
+        ["Collatz's kitchen", "[7] [*3] [/2] [bksp]"],
+        ["Stuck in octal", "[5] [oct] [bksp] [5->2]"],
+      ];
+      let pad, padText, world, angle, value, trail, target, won, found, route, hover, hinted;
+      let view = { zoom: 1, x: 0, y: 0 },
+        spin = 0,
+        dirty = true,
+        sound = true,
+        audio;
+
+      const load = (key) => {
+        try {
+          return JSON.parse(localStorage.getItem(key));
+        } catch {
+          return null;
+        }
+      };
+      const save = (key, data) => {
+        try {
+          localStorage.setItem(key, JSON.stringify(data));
+        } catch {
+          /* private window */
+        }
+      };
+      const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "es"}`;
+
+      function beep(freq, at = 0, length = 0.07) {
+        if (!sound) return;
+        audio ??= new AudioContext();
+        const osc = audio.createOscillator(),
+          gain = audio.createGain(),
+          t = audio.currentTime + at;
+        osc.type = "square";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.03, t);
+        gain.gain.setValueAtTime(0, t + length);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(t);
+        osc.stop(t + length);
+      }
+
+      function usePad(text) {
+        pad = parsePad(text);
+        padText = pad.map((b) => b.name).join(" ");
+        world = explore(pad, 0);
+        angle = layout(world);
+        staggerRings();
+        found = new Set((load(`microwave:${padText}`) ?? [0]).filter((v) => world.depth[v] >= 0));
+        view = { zoom: 1, x: 0, y: 0 };
+        hover = null;
+        $("padtext").value = padText;
+        const known = PRESETS.findIndex((p) => p[1] === padText);
+        $("preset").value = known < 0 ? "custom" : String(known);
+        $("keys").replaceChildren(
+          ...pad.map((b, i) => {
+            const key = document.createElement("button");
+            key.className = "key";
+            key.style.setProperty("--c", COLORS[i]);
+            const n = document.createElement("small");
+            n.textContent = i + 1;
+            key.append(
+              n,
+              b.name.slice(1, -1).replace("->", "→").replace("*", "×").replace("/", "÷"),
+            );
+            key.onclick = () => push(i);
+            return key;
+          }),
+        );
+        const last = world.order.at(-1),
+          size = world.order.length;
+        let missing = 0;
+        while (missing <= MAX && world.depth[missing] >= 0) missing++;
+        $("facts").textContent =
+          size === 1
+            ? "This keypad is stuck on 0. Give it a digit button to get it started."
+            : `This keypad can show ${size.toLocaleString()} different numbers. The hardest to reach is ${last}, which takes ${plural(world.deepest, "press")}. ` +
+              (missing > MAX
+                ? "It can show every number from 0 to 9999."
+                : `The smallest it can never show is ${missing}.`);
+        cook(4);
+      }
+
+      function cook(heat) {
+        const deepest = world.deepest;
+        const wantDepth = Math.min(heat, Math.max(1, Math.round((deepest * heat) / 13)));
+        const options = world.order.filter((v) => world.depth[v] === wantDepth);
+        setTarget(options.length ? options[Math.floor(Math.random() * options.length)] : 0);
+      }
+      function setTarget(n) {
+        target = n;
+        restart();
+        say(
+          n === 0
+            ? "Nothing to cook."
+            : `Get from 0 to ${n}. It can be done in ${plural(world.depth[n], "press")}.`,
+        );
+      }
+      function restart() {
+        value = 0;
+        trail = [];
+        won = false;
+        route = null;
+        hinted = null;
+        $("door").classList.remove("lit");
+        render();
+      }
+      function say(text) {
+        $("say").textContent = text;
+      }
+
+      function push(i) {
+        if (won) {
+          say("It's done! Pick something new, or press Clear to cook it again.");
+          return;
+        }
+        const next = press(pad[i], value);
+        if (next === value) {
+          $("vfd").classList.remove("bad");
+          void $("vfd").offsetWidth;
+          $("vfd").classList.add("bad");
+          say(
+            pad[i].press(value) > MAX
+              ? "Too big for four digits. Press ignored."
+              : "That button changes nothing here. Not counted.",
+          );
+          beep(160, 0, 0.12);
+          return;
+        }
+        trail.push({ button: i, value: next });
+        value = next;
+        hinted = null;
+        if (!found.has(next)) {
+          found.add(next);
+          save(`microwave:${padText}`, [...found]);
+        }
+        if (value === target) finish();
+        else {
+          beep(520 + world.depth[next] * 45);
+          say("");
+        }
+        render();
+      }
+      function finish() {
+        won = true;
+        $("door").classList.add("lit");
+        const par = world.depth[target],
+          extra = trail.length - par;
+        say(
+          extra
+            ? `Done in ${trail.length}. The shortest route is ${par}.`
+            : `Done in ${trail.length}. Nothing is shorter.`,
+        );
+        [0, 0.28, 0.56].forEach((t) => beep(1040, t, 0.17));
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const began = performance.now();
+        requestAnimationFrame(function turn(now) {
+          const t = Math.min(1, Math.max(0, now - began) / 2600);
+          spin = Math.PI * 2 * (1 - (1 - t) ** 3);
+          dirty = true;
+          if (t < 1) requestAnimationFrame(turn);
+          else spin = 0;
+        });
+      }
+      function hint() {
+        if (won || value === target) return;
+        const steps = routeTo(explore(pad, value), target);
+        if (!steps) {
+          say(`You can't get to ${target} from here. Undo or clear.`);
+          return;
+        }
+        hinted = steps[0].button;
+        say(`${pad[hinted].name} is a good next press. ${steps.length} to go.`);
+        render();
+      }
+
+      const SEGMENTS = [
+        "M8 2h32l-6 7H14z",
+        "M42 4v34l-7-5V11z",
+        "M42 44v34l-7-7V49z",
+        "M8 80h32l-6-7H14z",
+        "M6 44v34l7-7V49z",
+        "M6 4v34l7-5V11z",
+        "M9 41l6-4h18l6 4-6 4H15z",
+      ];
+      const LIT = [
+        "012345",
+        "12",
+        "01346",
+        "01236",
+        "1256",
+        "02356",
+        "023456",
+        "012",
+        "0123456",
+        "012356",
+      ];
+      function render() {
+        const text = String(value).padStart(4, " ");
+        $("digits").setAttribute("aria-label", `Display: ${value}`);
+        $("digits").innerHTML = [...text]
+          .map(
+            (d, i) =>
+              `<g transform="translate(${i * 60 + 2})">` +
+              SEGMENTS.map(
+                (p, s) => `<path d="${p}"${d !== " " && LIT[d].includes(s) ? ' class="on"' : ""}/>`,
+              ).join("") +
+              "</g>",
+          )
+          .join("");
+        $("make").textContent = `Make ${target}`;
+        $("count").textContent = `${plural(trail.length, "press")}, best ${world.depth[target]}`;
+        [...$("keys").children].forEach((key, i) => {
+          key.classList.toggle("dead", press(pad[i], value) === value);
+          key.classList.toggle("hint", hinted === i);
+        });
+        $("undo").disabled = !trail.length || won;
+        $("hint").disabled = won;
+        $("route").replaceChildren(
+          ...(route ?? []).map((s) => {
+            const li = document.createElement("li"),
+              b = document.createElement("b");
+            b.textContent = pad[s.button].name;
+            b.style.setProperty("--c", COLORS[s.button]);
+            li.append(b, ` ${s.value}`);
+            return li;
+          }),
+        );
+        $("show").textContent = route ? "Hide the shortest route" : "Show the shortest route";
+        caption();
+        dirty = true;
+      }
+      function caption() {
+        const el = $("caption");
+        el.replaceChildren();
+        const b = document.createElement("b");
+        if (hover != null) {
+          b.textContent = hover;
+          el.append(
+            b,
+            ` ${plural(world.depth[hover], "press")} from 0${found.has(hover) ? ", found" : ""}`,
+          );
+        } else {
+          b.textContent = found.size.toLocaleString();
+          el.append(b, ` of ${world.order.length.toLocaleString()} numbers found`);
+        }
+      }
+
+      const canvas = $("plate"),
+        ctx = canvas.getContext("2d");
+      // Crowded rings are staggered outward so their dots don't pile up on one line.
+      let stagger;
+      function staggerRings() {
+        stagger = new Float64Array(MAX + 1);
+        const rings = Array.from({ length: world.deepest + 1 }, () => []);
+        for (const v of world.order) rings[world.depth[v]].push(v);
+        rings.forEach((ring, d) => {
+          const room = Math.max(1, (d / Math.max(1, world.deepest)) * 700);
+          const rows = Math.min(9, Math.ceil(ring.length / room));
+          ring.sort((a, b) => angle[a] - angle[b]);
+          ring.forEach((v, i) => {
+            stagger[v] = -((i % rows) / rows) * 0.7;
+          });
+        });
+      }
+      let W = 0,
+        H = 0;
+      function radius() {
+        return Math.min(W, H) / 2 - 34;
+      }
+      function at(v) {
+        const r =
+            ((world.depth[v] + stagger[v]) / Math.max(1, world.deepest)) * radius() * view.zoom,
+          a = angle[v] + spin - Math.PI / 2;
+        return [W / 2 + view.x + Math.cos(a) * r, H / 2 + view.y + Math.sin(a) * r];
+      }
+      function draw() {
+        requestAnimationFrame(draw);
+        if (!dirty || radius() <= 0) return;
+        dirty = false;
+        const dpr = devicePixelRatio || 1,
+          cx = W / 2 + view.x,
+          cy = H / 2 + view.y,
+          R = radius() * view.zoom;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = "rgba(190,215,210,.07)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, R + 18, 0, 7);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(200,225,220,.09)";
+        ctx.lineWidth = 1;
+        for (let d = 1; d <= world.deepest; d++) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, (R * d) / world.deepest, 0, 7);
+          ctx.stroke();
+        }
+        const pts = new Float32Array((MAX + 1) * 2);
+        for (const v of world.order) {
+          const [x, y] = at(v);
+          pts[v * 2] = x;
+          pts[v * 2 + 1] = y;
+        }
+        const size = Math.min(3.2, (world.order.length > 3000 ? 0.75 : 1.1) * Math.sqrt(view.zoom));
+        pad.forEach((_, i) => {
+          const mine = world.order.filter((v) => world.via[v] === i);
+          ctx.strokeStyle = ctx.fillStyle = COLORS[i];
+          ctx.globalAlpha = 0.24;
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          for (const v of mine) {
+            const p = world.parent[v];
+            ctx.moveTo(pts[p * 2], pts[p * 2 + 1]);
+            ctx.lineTo(pts[v * 2], pts[v * 2 + 1]);
+          }
+          ctx.stroke();
+          ctx.globalAlpha = 0.75;
+          ctx.beginPath();
+          for (const v of mine)
+            ctx.rect(pts[v * 2] - size, pts[v * 2 + 1] - size, size * 2, size * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          for (const v of mine)
+            if (found.has(v)) {
+              ctx.moveTo(pts[v * 2] + 3.5, pts[v * 2 + 1]);
+              ctx.arc(pts[v * 2], pts[v * 2 + 1], 3.5, 0, 7);
+            }
+          ctx.fill();
+        });
+        if (route) line([world.start, ...route.map((s) => s.value)], "#7ff0dc", 2, [5, 5]);
+        line([0, ...trail.map((s) => s.value)], "#ffffff", 2.2, []);
+        if (view.zoom >= 5) {
+          ctx.fillStyle = "#dfe5e1";
+          ctx.font = "11px system-ui";
+          ctx.textAlign = "left";
+          const taken = new Set();
+          for (const v of world.order) {
+            const x = pts[v * 2],
+              y = pts[v * 2 + 1],
+              cell = `${Math.round(x / 38)},${Math.round(y / 15)}`;
+            if (x < 0 || y < 0 || x > W || y > H || taken.has(cell)) continue;
+            taken.add(cell);
+            ctx.fillText(v, x + 6, y + 4);
+          }
+        }
+        mark(target, "#ff8a5f", 9, true);
+        mark(value, "#ffffff", 6, value !== target);
+        if (hover != null && hover !== target && hover !== value) mark(hover, "#ffffff", 6, true);
+      }
+      function line(values, color, width, dash) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        values.forEach((v, i) => ctx[i ? "lineTo" : "moveTo"](...at(v)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      function mark(v, color, r, label) {
+        const [x, y] = at(v);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, 7);
+        ctx.stroke();
+        if (!label) return;
+        ctx.font = "600 14px system-ui";
+        ctx.textAlign = x > W - 60 ? "right" : "left";
+        const tx = x + (x > W - 60 ? -r - 5 : r + 5);
+        ctx.strokeStyle = "#14181a";
+        ctx.lineWidth = 4;
+        ctx.strokeText(v, tx, y + 5);
+        ctx.fillStyle = color;
+        ctx.fillText(v, tx, y + 5);
+      }
+      function pick(e) {
+        const box = canvas.getBoundingClientRect(),
+          mx = e.clientX - box.left,
+          my = e.clientY - box.top;
+        let best = null,
+          dist = 196;
+        for (const v of world.order) {
+          const [x, y] = at(v),
+            d = (x - mx) ** 2 + (y - my) ** 2;
+          if (d < dist) {
+            dist = d;
+            best = v;
+          }
+        }
+        return best;
+      }
+      function zoomBy(k, mx = W / 2, my = H / 2) {
+        const zoom = Math.min(40, Math.max(1, view.zoom * k)),
+          f = zoom / view.zoom;
+        view =
+          zoom === 1
+            ? { zoom, x: 0, y: 0 }
+            : {
+                zoom,
+                x: (view.x + W / 2 - mx) * f + mx - W / 2,
+                y: (view.y + H / 2 - my) * f + my - H / 2,
+              };
+        dirty = true;
+      }
+      let drag = null;
+      canvas.onpointerdown = (e) => {
+        drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+        canvas.setPointerCapture(e.pointerId);
+      };
+      canvas.onpointermove = (e) => {
+        if (drag) {
+          const dx = e.clientX - drag.x,
+            dy = e.clientY - drag.y;
+          if (Math.hypot(dx, dy) > 5) drag.moved = true;
+          if (drag.moved) {
+            view.x = drag.vx + dx;
+            view.y = drag.vy + dy;
+            dirty = true;
+          }
+          return;
+        }
+        const v = pick(e);
+        if (v !== hover) {
+          hover = v;
+          caption();
+          dirty = true;
+        }
+      };
+      canvas.onpointerup = (e) => {
+        const clicked = drag && !drag.moved;
+        drag = null;
+        if (!clicked) return;
+        const v = pick(e);
+        if (v) setTarget(v);
+      };
+      canvas.onpointercancel = () => {
+        drag = null;
+      };
+      canvas.onpointerleave = () => {
+        if (hover != null) {
+          hover = null;
+          caption();
+          dirty = true;
+        }
+      };
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const b = canvas.getBoundingClientRect();
+          zoomBy(Math.exp(-e.deltaY * 0.0022), e.clientX - b.left, e.clientY - b.top);
+        },
+        { passive: false },
+      );
+      $("in").onclick = () => zoomBy(1.6);
+      $("out").onclick = () => zoomBy(1 / 1.6);
+      $("fit").onclick = () => zoomBy(0);
+
+      function undo() {
+        if (!trail.length || won) return;
+        trail.pop();
+        value = trail.at(-1)?.value ?? 0;
+        hinted = null;
+        say("");
+        render();
+      }
+      $("undo").onclick = undo;
+      $("clear").onclick = () => {
+        restart();
+        say("");
+      };
+      $("hint").onclick = hint;
+      $("show").onclick = () => {
+        route = route ? null : routeTo(world, target);
+        render();
+      };
+      $("sound").onclick = () => {
+        sound = !sound;
+        $("sound").textContent = `Beep: ${sound ? "on" : "off"}`;
+        $("sound").setAttribute("aria-pressed", sound);
+      };
+      document.querySelectorAll("[data-heat]").forEach((b) => {
+        b.onclick = () => cook(Number(b.dataset.heat));
+      });
+      $("lookup").onsubmit = (e) => {
+        e.preventDefault();
+        const text = $("want").value.trim();
+        if (!/^\d{1,4}$/.test(text)) {
+          say("Type a number from 0 to 9999.");
+          return;
+        }
+        const n = Number(text);
+        if (world.depth[n] < 0) say(`No. This keypad can never show ${n}.`);
+        else if (n === 0) say("Yes. It starts there.");
+        else {
+          setTarget(n);
+          say(`Yes, in ${plural(world.depth[n], "press")}. It's your new target.`);
+        }
+      };
+      PRESETS.forEach(([name], i) => $("preset").add(new Option(name, i)));
+      $("preset").add(new Option("Your own keypad", "custom"));
+      function tryPad(text) {
+        try {
+          usePad(text);
+          $("error").textContent = "";
+        } catch (err) {
+          $("error").textContent = err.message;
+        }
+      }
+      $("preset").onchange = () => {
+        const p = PRESETS[$("preset").value];
+        if (p) tryPad(p[1]);
+        else $("padtext").select();
+      };
+      $("padform").onsubmit = (e) => {
+        e.preventDefault();
+        tryPad($("padtext").value);
+      };
+      addEventListener("keydown", (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT/.test(e.target.tagName)) return;
+        if (e.key >= "1" && e.key <= String(pad.length)) push(Number(e.key) - 1);
+        else if (e.key === "Backspace") undo();
+        else if (e.key === "Escape") $("clear").click();
+        else if (e.key === "h") hint();
+      });
+      new ResizeObserver(() => {
+        W = canvas.clientWidth;
+        H = canvas.clientHeight;
+        canvas.width = W * (devicePixelRatio || 1);
+        canvas.height = H * (devicePixelRatio || 1);
+        dirty = true;
+      }).observe(canvas);
+      usePad(PRESETS[0][1]);
+      requestAnimationFrame(draw);
+    </script>
+  </body>
+</html>
